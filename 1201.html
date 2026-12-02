@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AtelierFlow｜設計系專案時間與脈絡系統</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#F8F9FA',
+              panel: '#FFFFFF',
+              dark: '#111318',
+              border: '#E5E7EB',
+              accent: '#2563EB', // 電光藍
+              coral: '#F97316',  // 珊瑚橘
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 自訂捲軸與工作室極簡質感細節 */
+    body {
+      background-color: #F8F9FA;
+      color: #111318;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+    .drag-over {
+      background-color: rgba(37, 99, 235, 0.08) !important;
+      border: 2px dashed #2563EB !important;
+    }
+    .slot-drag-over {
+      background-color: rgba(37, 99, 235, 0.14) !important;
+      box-shadow: inset 0 0 0 1.5px #2563EB;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #portfolio-print-area, #portfolio-print-area * {
+        visibility: visible;
+      }
+      #portfolio-print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white;
+        padding: 2rem;
+      }
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden select-none sm:select-auto">
+
+  <!-- ==================== 頂部導覽列 (Topbar) ==================== -->
+  <header class="h-14 bg-white border-b border-gray-200 px-4 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <!-- 手機版側邊欄開關 -->
+      <button id="mobile-menu-btn" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+      <!-- Logo -->
+      <div onclick="switchView('dashboard')" class="flex items-center gap-2.5 cursor-pointer group">
+        <div class="w-8 h-8 rounded-lg bg-studio-dark text-white flex items-center justify-center font-mono font-bold text-sm group-hover:bg-blue-600 transition-colors">
+          AF
+        </div>
+        <div>
+          <span class="font-bold tracking-tight text-gray-900 text-base">AtelierFlow</span>
+          <span class="hidden sm:inline-block ml-1.5 text-[11px] font-mono bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded">DESIGN OS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 頂部快捷功能按鈕 -->
+    <div class="flex items-center gap-2">
+      <button onclick="openWeeklyReviewModal()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+        <i data-lucide="sparkles" class="w-4 h-4 text-orange-500"></i>
+        <span class="hidden md:inline">週檢視精靈</span>
+        <span class="md:hidden">週檢視</span>
+      </button>
+
+      <button onclick="openBackupModal()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors" title="備份與還原資料">
+        <i data-lucide="database" class="w-4 h-4 text-gray-500"></i>
+        <span class="hidden md:inline">備份/還原</span>
+      </button>
+
+      <button onclick="openNewProjectModal()" class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white bg-studio-dark hover:bg-blue-600 rounded-lg shadow-sm transition-colors">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>新增專案</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 主工作區容器 ==================== -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- 左側邊欄 (Sidebar) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-64 bg-white border-r border-gray-200 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+      <div class="p-3 space-y-6 overflow-y-auto">
+        <!-- 主導覽 -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">工作台視圖</div>
+          <nav class="space-y-1">
+            <button id="nav-dashboard" onclick="switchView('dashboard')" class="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg bg-blue-50 text-blue-700 transition-colors">
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              <span>總覽儀表板</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- 進行中專案列表 -->
+        <div>
+          <div class="px-2.5 mb-2 flex items-center justify-between">
+            <span class="text-[11px] font-semibold tracking-wider text-gray-400 uppercase">設計專案列表</span>
+            <button onclick="openNewProjectModal()" class="text-gray-400 hover:text-blue-600 p-0.5 rounded" title="新增專案">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="sidebar-project-list" class="space-y-1">
+            <!-- JS 動態渲染專案列表 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 側邊欄底部：本地儲存狀態提示 -->
+      <div class="p-3 border-t border-gray-100 bg-gray-50/70">
+        <div class="flex items-center justify-between text-xs text-gray-500">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            本地離線儲存就緒
+          </span>
+          <button onclick="resetToDemoData()" class="text-gray-400 hover:text-red-500 underline text-[11px]" title="重置為初始範例專案">
+            重置範例
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 手機版側邊欄遮罩 -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-black/30 z-20 hidden lg:hidden"></div>
+
+    <!-- ==================== 右側主內容區 ==================== -->
+    <main class="flex-1 overflow-y-auto bg-studio-bg p-4 sm:p-6">
+
+      <!-- 1. 總覽儀表板 (Dashboard View) -->
+      <section id="view-dashboard" class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- 專案狀態列 (Project Status Strip) -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+              <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
+              進行中專案與緩衝死線倒數
+            </h2>
+            <span class="text-xs text-gray-400">已自動扣除 48h 輸出緩衝期</span>
+          </div>
+          <div id="dashboard-project-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- JS 動態渲染專案進度卡片 -->
+          </div>
+        </div>
+
+        <!-- 雙向聯動工作台：左欄本週任務池 + 右欄今日時間箱 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          <!-- 左欄 (5 cols)：本週任務池 (This Week Tasks) -->
+          <div class="lg:col-span-5 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col">
+            <div class="p-4 border-b border-gray-100">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="font-bold text-gray-900 text-base flex items-center gap-2">
+                    本週任務池
+                    <span id="this-week-count" class="text-xs font-mono bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">0</span>
+                  </h3>
+                  <p class="text-xs text-gray-500 mt-0.5">拖曳卡片至右側時間軸，或點擊「排入」鎖定時段</p>
+                </div>
+                <button onclick="openQuickTaskModal()" class="p-2 rounded-lg bg-gray-100 hover:bg-blue-50 hover:text-blue-600 text-gray-600 transition-colors" title="快速新增本週任務">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- 腦力消耗度篩選器 -->
+              <div class="flex items-center gap-1.5 bg-gray-100 p-1 rounded-lg text-xs font-medium">
+                <button onclick="setEnergyFilter('all')" id="filter-all" class="flex-1 py-1.5 px-2 rounded-md bg-white text-gray-900 shadow-sm transition-all">全部任務</button>
+                <button onclick="setEnergyFilter('high')" id="filter-high" class="flex-1 py-1.5 px-2 rounded-md text-gray-600 hover:text-gray-900 transition-all">⚡ 高創造力</button>
+                <button onclick="setEnergyFilter('low')" id="filter-low" class="flex-1 py-1.5 px-2 rounded-md text-gray-600 hover:text-gray-900 transition-all">⚙️ 機械式作業</button>
+              </div>
+            </div>
+
+            <!-- 任務卡片列表 -->
+            <div id="dashboard-task-pool" class="p-3 space-y-2.5 max-h-[600px] overflow-y-auto">
+              <!-- JS 動態渲染本週任務 -->
+            </div>
+          </div>
+
+          <!-- 右欄 (7 cols)：今日時間箱日曆 (Daily Timebox) + 番茄鐘 -->
+          <div class="lg:col-span-7 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col">
+            <!-- 頂部：日期標題 + 內建番茄鐘專注計時器 -->
+            <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/50 rounded-t-xl">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-bold text-gray-900 text-base">今日時間箱排程</h3>
+                  <span id="today-date-label" class="text-xs font-mono text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-semibold"></span>
+                </div>
+                <p class="text-xs text-gray-500 mt-0.5">拖曳時間塊可上下移動時段，拉動底部橫桿可調整時長 (30m 單位)</p>
+              </div>
+
+              <!-- 番茄鐘小工具 (Pomodoro Timer) -->
+              <div class="flex items-center gap-2 bg-studio-dark text-white px-3 py-1.5 rounded-xl shadow-sm">
+                <i data-lucide="timer" class="w-4 h-4 text-orange-400"></i>
+                <span id="pomodoro-display" class="font-mono font-bold text-sm tracking-wider w-12 text-center">25:00</span>
+                <div class="flex items-center gap-1 border-l border-gray-700 pl-2">
+                  <button onclick="togglePomodoro()" id="pomodoro-toggle-btn" class="p-1 hover:bg-gray-700 rounded text-emerald-400" title="開始/暫停">
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="resetPomodoro()" class="p-1 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="重置 25 分鐘">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 時間軸容器 (08:00 - 23:30，每 30 分鐘一格) -->
+            <div id="timebox-timeline" class="max-h-[640px] overflow-y-auto relative">
+              <!-- JS 動態生成半小時精度時間軸與可拖曳/拉伸工作塊 -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 2. 專案工作區 (Project Workspace View) -->
+      <section id="view-project" class="max-w-7xl mx-auto space-y-6 hidden">
+        
+        <!-- 專案標頭資訊卡 -->
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5 mb-1.5">
+                <span id="ws-category-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700">視覺傳達</span>
+                <span id="ws-countdown-badge" class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-orange-50 text-orange-700">距離緩衝死線 12 天</span>
+              </div>
+              <h1 id="ws-project-title" class="text-2xl font-bold text-gray-900">專案名稱</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 text-xs bg-gray-50 p-3 rounded-xl border border-gray-100">
+              <div>
+                <div class="text-gray-400">個人緩衝死線 (提前 <span id="ws-buffer-hours">48</span>h)</div>
+                <div id="ws-personal-deadline" class="font-mono font-bold text-orange-600 text-sm mt-0.5">2026-12-20</div>
+              </div>
+              <div class="h-8 w-px bg-gray-200"></div>
+              <div>
+                <div class="text-gray-400">最終繳交 / 評圖日</div>
+                <div id="ws-final-deadline" class="font-mono font-bold text-gray-800 text-sm mt-0.5">2026-12-22</div>
+              </div>
+              <div class="h-8 w-px bg-gray-200"></div>
+              <button onclick="deleteCurrentProject()" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="刪除此專案">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 分頁切換列 (Tabs) -->
+          <div class="flex items-center gap-2 mt-6 border-b border-gray-200 -mb-5 overflow-x-auto">
+            <button onclick="switchProjectTab('kanban')" id="tab-btn-kanban" class="px-4 py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 whitespace-nowrap">
+              <i data-lucide="kanban" class="w-4 h-4"></i>
+              階段里程碑與看板
+            </button>
+            <button onclick="switchProjectTab('log')" id="tab-btn-log" class="px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 flex items-center gap-2 whitespace-nowrap">
+              <i data-lucide="git-commit" class="w-4 h-4"></i>
+              設計決策日誌 (Design Log)
+            </button>
+            <button onclick="switchProjectTab('export')" id="tab-btn-export" class="px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 flex items-center gap-2 whitespace-nowrap">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              一鍵匯出作品集草稿
+            </button>
+          </div>
+        </div>
+
+        <!-- [分頁 A] 階段里程碑與看板 (Milestones & Kanban) -->
+        <div id="tab-content-kanban" class="space-y-6">
+          <!-- 四大逆推階段里程碑進度條 -->
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500">自動逆推設計階段里程碑 (Milestones)</h3>
+              <span class="text-xs text-gray-400">依 25% / 25% / 35% / 15% 比例分配</span>
+            </div>
+            <div id="ws-milestones-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <!-- JS 動態渲染四大階段卡片 -->
+            </div>
+          </div>
+
+          <!-- 新增任務工具列 -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-bold text-gray-800 text-base">專案任務看板 (Kanban)</h3>
+            <button onclick="openProjectTaskModal()" class="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              新增專案任務
+            </button>
+          </div>
+
+          <!-- 四欄式看板 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- To-Do -->
+            <div class="bg-gray-100/80 border border-gray-200/80 rounded-xl p-3 flex flex-col min-h-[420px]"
+                 ondragover="handleKanbanDragOver(event)" ondragleave="handleKanbanDragLeave(event)" ondrop="handleKanbanDrop(event, 'todo')">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <span class="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-gray-400"></span> 待辦 (To-Do)
+                </span>
+                <span id="count-todo" class="text-xs font-mono bg-white px-2 py-0.5 rounded text-gray-500">0</span>
+              </div>
+              <div id="kanban-col-todo" class="space-y-2.5 flex-1"></div>
+            </div>
+
+            <!-- This Week -->
+            <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-3 flex flex-col min-h-[420px]"
+                 ondragover="handleKanbanDragOver(event)" ondragleave="handleKanbanDragLeave(event)" ondrop="handleKanbanDrop(event, 'this_week')">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <span class="text-xs font-bold text-blue-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-blue-500"></span> 本週目標 (This Week)
+                </span>
+                <span id="count-this_week" class="text-xs font-mono bg-white px-2 py-0.5 rounded text-blue-600">0</span>
+              </div>
+              <div id="kanban-col-this_week" class="space-y-2.5 flex-1"></div>
+            </div>
+
+            <!-- Doing -->
+            <div class="bg-orange-50/50 border border-orange-100 rounded-xl p-3 flex flex-col min-h-[420px]"
+                 ondragover="handleKanbanDragOver(event)" ondragleave="handleKanbanDragLeave(event)" ondrop="handleKanbanDrop(event, 'doing')">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <span class="text-xs font-bold text-orange-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-orange-500"></span> 進行中 (Doing)
+                </span>
+                <span id="count-doing" class="text-xs font-mono bg-white px-2 py-0.5 rounded text-orange-600">0</span>
+              </div>
+              <div id="kanban-col-doing" class="space-y-2.5 flex-1"></div>
+            </div>
+
+            <!-- Done -->
+            <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-3 flex flex-col min-h-[420px]"
+                 ondragover="handleKanbanDragOver(event)" ondragleave="handleKanbanDragLeave(event)" ondrop="handleKanbanDrop(event, 'done')">
+              <div class="flex items-center justify-between mb-3 px-1">
+                <span class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 已完成 (Done)
+                </span>
+                <span id="count-done" class="text-xs font-mono bg-white px-2 py-0.5 rounded text-emerald-600">0</span>
+              </div>
+              <div id="kanban-col-done" class="space-y-2.5 flex-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- [分頁 B] 設計決策日誌 (Design Log) -->
+        <div id="tab-content-log" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- 左側表單：新增版本迭代紀錄 -->
+          <div class="lg:col-span-5 bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h3 class="font-bold text-gray-900 text-base mb-1">記錄評圖與版本迭代</h3>
+            <p class="text-xs text-gray-500 mb-4">每次評圖後花 3 分鐘記錄，期末直接轉化為作品集設計脈絡。</p>
+
+            <form onsubmit="handleAddDesignLog(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">版本編號 / 階段標籤 *</label>
+                <input type="text" id="log-version" required placeholder="例如：v1.2 期中草模評圖" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">上傳階段截圖 / 草圖 / 模型照 (選填)</label>
+                <input type="file" id="log-image-input" accept="image/*" onchange="previewLogImage(event)" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+                <div id="log-image-preview-box" class="mt-2 hidden relative">
+                  <img id="log-image-preview" src="" alt="預覽圖" class="w-full h-40 object-cover rounded-lg border border-gray-200" />
+                  <button type="button" onclick="clearLogImagePreview()" class="absolute top-2 right-2 bg-black/60 text-white p-1 rounded-full hover:bg-black">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">老師 / 同學評圖建議 (Critique Feedback) *</label>
+                <textarea id="log-critique" rows="2" required placeholder="例如：指標系統在夜間反光辨識度不足，字級在 5 公尺外太小..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 mb-1">我的修改決策與設計邏輯 (Design Decision) *</label>
+                <textarea id="log-decision" rows="3" required placeholder="例如：決定改用高對比黃黑配色，並將字體高度從 4cm 放大至 6.5cm，測試後遠距閱讀清晰度提升..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 bg-studio-dark hover:bg-blue-600 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                儲存此版本紀錄
+              </button>
+            </form>
+          </div>
+
+          <!-- 右側時間軸：歷史版本紀錄 -->
+          <div class="lg:col-span-7 bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h3 class="font-bold text-gray-900 text-base mb-4">設計演進時間軸 (Iteration Timeline)</h3>
+            <div id="ws-design-logs-list" class="space-y-6 relative before:absolute before:inset-y-0 before:left-3.5 before:w-0.5 before:bg-gray-200">
+              <!-- JS 動態渲染設計決策日誌 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- [分頁 C] 一鍵匯出作品集草稿 (Export to Portfolio) -->
+        <div id="tab-content-export" class="hidden space-y-4">
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-gray-900 text-base">作品集設計脈絡自動生成 (Portfolio Case Study Draft)</h3>
+              <p class="text-xs text-gray-500">系統已自動彙整你的專案階段、完成任務與評圖迭代邏輯，可直接複製或列印成 PDF。</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyPortfolioMarkdown()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg transition-colors">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                複製 Markdown
+              </button>
+              <button onclick="downloadPortfolioMarkdown()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                下載 .md 檔
+              </button>
+              <button onclick="window.print()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium bg-studio-dark hover:bg-gray-800 text-white rounded-lg transition-colors">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                列印 / 另存 PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Markdown 原始碼 -->
+            <div class="bg-gray-900 text-gray-100 rounded-xl p-4 shadow-sm flex flex-col">
+              <div class="text-xs font-mono text-gray-400 mb-2 flex items-center justify-between">
+                <span>PORTFOLIO_CASE_STUDY.md</span>
+                <span>Markdown 原始碼</span>
+              </div>
+              <textarea id="portfolio-markdown-raw" readonly class="w-full flex-1 min-h-[450px] bg-transparent font-mono text-xs leading-relaxed text-emerald-300 outline-none resize-none"></textarea>
+            </div>
+
+            <!-- 視覺化排版預覽 (可列印區) -->
+            <div id="portfolio-print-area" class="bg-white border border-gray-200 rounded-xl p-6 shadow-sm prose max-w-none overflow-y-auto max-h-[520px]">
+              <!-- JS 動態渲染美化後的預覽 -->
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== 彈窗 1：新增專案 (+ New Project Modal) ==================== -->
+  <div id="modal-new-project" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <i data-lucide="folder-plus" class="w-5 h-5 text-blue-600"></i>
+          建立新設計專案
+        </h3>
+        <button type="button" onclick="closeModal('modal-new-project')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-new-project" onsubmit="handleCreateProject(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">專案 / 課程作業名稱 *</label>
+          <input type="text" id="new-proj-title" required placeholder="例如：永續咖啡包裝結構設計" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">設計領域類別 *</label>
+          <select id="new-proj-category" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+            <option value="視覺傳達">視覺傳達 / 品牌包裝</option>
+            <option value="UI/UX">UI/UX 互動介面設計</option>
+            <option value="工業設計">工業設計 / 產品模型</option>
+            <option value="建築空間">建築 / 室內空間設計</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">最終繳交 / 評圖日 *</label>
+            <input type="date" id="new-proj-due" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">強制輸出緩衝期</label>
+            <select id="new-proj-buffer" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+              <option value="24">提前 24 小時 (1 天)</option>
+              <option value="48" selected>提前 48 小時 (2 天推薦)</option>
+              <option value="72">提前 72 小時 (3 天)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-3 bg-blue-50/70 border border-blue-100 rounded-xl text-xs text-blue-800 leading-relaxed">
+          系統將自動扣除緩衝期，並依 <strong>25% 調研 → 25% 打樣 → 35% 深化 → 15% 輸出</strong> 逆推出四大內部里程碑與預設任務。
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-new-project')" class="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg">取消</button>
+          <button type="submit" onclick="handleCreateProject(event)" class="px-4 py-2 text-sm font-semibold text-white bg-studio-dark hover:bg-blue-600 rounded-lg shadow-xs transition-colors">
+            建立設計專案
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：新增任務 (+ New Task Modal) ==================== -->
+  <div id="modal-new-task" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <i data-lucide="check-square" class="w-5 h-5 text-blue-600"></i>
+          新增設計任務卡片
+        </h3>
+        <button type="button" onclick="closeModal('modal-new-task')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleCreateTask(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">所屬設計專案 *</label>
+          <select id="task-proj-select" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">工作內容描述 *</label>
+          <input type="text" id="task-title-input" required placeholder="例如：製作 1:5 發泡模型並測試握持手感" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">所屬設計階段</label>
+            <select id="task-phase-select" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none">
+              <option value="調研">Phase 1 · 調研</option>
+              <option value="打樣">Phase 2 · 打樣</option>
+              <option value="深化" selected>Phase 3 · 深化</option>
+              <option value="輸出">Phase 4 · 輸出</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">腦力消耗度</label>
+            <select id="task-energy-select" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none">
+              <option value="high">⚡ 高創造力</option>
+              <option value="low">⚙️ 機械式作業</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">預估時間 (分鐘)</label>
+            <select id="task-mins-select" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none">
+              <option value="30">30 分鐘</option>
+              <option value="60" selected>60 分鐘 (1 小時)</option>
+              <option value="90">90 分鐘 (1.5 小時)</option>
+              <option value="120">120 分鐘 (2 小時)</option>
+              <option value="150">150 分鐘 (2.5 小時)</option>
+              <option value="180">180 分鐘 (3 小時)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">初始狀態欄位</label>
+            <select id="task-status-select" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none">
+              <option value="this_week">本週目標 (This Week)</option>
+              <option value="todo">待辦池 (To-Do)</option>
+              <option value="doing">進行中 (Doing)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-new-task')" class="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">加入任務</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：週檢視精靈 (Weekly Review Wizard) ==================== -->
+  <div id="modal-weekly-review" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl border border-gray-100 flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-5 h-5 text-orange-500"></i>
+            每週防失控檢視精靈 (Weekly Review)
+          </h3>
+          <p class="text-xs text-gray-500 mt-0.5">每週日花 10 分鐘重整節奏，避免熬夜趕圖</p>
+        </div>
+        <button onclick="closeModal('modal-weekly-review')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- 步驟指示器 -->
+      <div class="flex items-center justify-between py-3 px-2 bg-gray-50 rounded-xl my-4 text-xs font-semibold">
+        <div id="review-step-ind-1" class="flex items-center gap-1.5 text-blue-600">
+          <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">1</span>
+          清理未完成任務
+        </div>
+        <div class="h-px w-8 bg-gray-300"></div>
+        <div id="review-step-ind-2" class="flex items-center gap-1.5 text-gray-400">
+          <span class="w-5 h-5 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center">2</span>
+          檢視死線風險
+        </div>
+        <div class="h-px w-8 bg-gray-300"></div>
+        <div id="review-step-ind-3" class="flex items-center gap-1.5 text-gray-400">
+          <span class="w-5 h-5 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center">3</span>
+          確認下週核心目標
+        </div>
+      </div>
+
+      <!-- 步驟內容區 -->
+      <div id="weekly-review-body" class="flex-1 overflow-y-auto py-2 space-y-3 min-h-[220px]">
+        <!-- JS 動態渲染 Step 1 / 2 / 3 -->
+      </div>
+
+      <!-- 底部導覽按鈕 -->
+      <div class="pt-4 border-t border-gray-100 flex items-center justify-between">
+        <button id="review-prev-btn" onclick="changeReviewStep(-1)" class="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg hidden">上一步</button>
+        <div class="ml-auto flex gap-2">
+          <button id="review-next-btn" onclick="changeReviewStep(1)" class="px-5 py-2 text-sm font-semibold text-white bg-studio-dark hover:bg-blue-600 rounded-lg">下一步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 4：資料備份與還原 (Backup & Restore Modal) ==================== -->
+  <div id="modal-backup" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-blue-600"></i>
+          本地資料保險箱 (JSON 備份/還原)
+        </h3>
+        <button onclick="closeModal('modal-backup')" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-gray-500 leading-relaxed mb-4">
+        本系統無需註冊帳號，所有資料皆安全儲存於您的瀏覽器中。若需更換電腦或清除快取，請先匯出 JSON 備份檔。
+      </p>
+
+      <div class="space-y-3">
+        <button onclick="exportDataJSON()" class="w-full py-3 px-4 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-sm rounded-xl border border-blue-200 flex items-center justify-center gap-2 transition-colors">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          匯出完整專案備份 (.json)
+        </button>
+
+        <label class="w-full py-3 px-4 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold text-sm rounded-xl border border-gray-200 border-dashed flex items-center justify-center gap-2 cursor-pointer transition-colors">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>選擇 JSON 備份檔進行還原</span>
+          <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 5：點擊排入時間箱時段選擇器 ==================== -->
+  <div id="modal-schedule-slot" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-gray-100">
+      <h3 class="text-base font-bold text-gray-900 mb-1">排入今日時間箱</h3>
+      <p id="schedule-task-name" class="text-xs text-gray-500 mb-4 truncate">任務名稱</p>
+      <div class="mb-4">
+        <label class="block text-xs font-semibold text-gray-700 mb-1">選擇開始時段 (半小時為單位)</label>
+        <select id="schedule-hour-select" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white outline-none"></select>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-schedule-slot')" class="px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-lg">取消</button>
+        <button onclick="confirmScheduleSlot()" class="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">確認排入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局 Toast 訊息提示 (取代 alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 核心應用程式邏輯 (JavaScript) ==================== -->
+  <script>
+    const STORAGE_KEY = 'atelierflow_design_os_v2';
+    const SLOT_HEIGHT_PX = 34; // 每 30 分鐘時間槽的高度 (px)
+    const START_MINUTES = 8 * 60; // 08:00 (480)
+    const END_MINUTES = 24 * 60;  // 24:00 (1440)
+
+    // 設計階段標籤樣式對照表
+    const PHASE_STYLES = {
+      '調研': 'bg-purple-50 text-purple-700 border-purple-200',
+      '打樣': 'bg-sky-50 text-sky-700 border-sky-200',
+      '深化': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      '輸出': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    };
+
+    // 應用程式狀態
+    let appState = {
+      projects: [],
+      tasks: [],
+      timeboxes: [], // { id, startMins, durationMins, taskId }
+      designLogs: [],
+      currentView: 'dashboard',
+      activeProjectId: null,
+      activeProjectTab: 'kanban',
+      energyFilter: 'all',
+    };
+
+    // 番茄鐘狀態
+    let pomodoro = {
+      secondsLeft: 25 * 60,
+      isRunning: false,
+      timerId: null
+    };
+
+    // 暫存與拖曳互動變數
+    let pendingLogImageBase64 = '';
+    let pendingScheduleTaskId = null;
+    let currentReviewStep = 1;
+    let dragPayload = null; // { type: 'task' | 'timebox', id: string }
+    let resizingState = null; // { tbId, startY, initialDurationMins, currentDurationMins }
+
+    // -------------------- 工具函式 --------------------
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    function formatDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function minsToTimeStr(totalMins) {
+      const clamped = Math.max(START_MINUTES, Math.min(END_MINUTES, totalMins));
+      const h = Math.floor(clamped / 60);
+      const m = clamped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function addDays(dateStr, days) {
+      const parts = String(dateStr).split('-').map(Number);
+      const d = parts.length === 3
+        ? new Date(parts[0], parts[1] - 1, parts[2])
+        : new Date(dateStr);
+      d.setDate(d.getDate() + days);
+      return formatDate(d);
+    }
+
+    function getDaysDiff(targetDateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const parts = String(targetDateStr).split('-').map(Number);
+      const target = parts.length === 3
+        ? new Date(parts[0], parts[1] - 1, parts[2])
+        : new Date(targetDateStr);
+      target.setHours(0, 0, 0, 0);
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColors = {
+        success: 'bg-gray-900 text-white border-l-4 border-emerald-400',
+        warning: 'bg-gray-900 text-white border-l-4 border-orange-400',
+        info: 'bg-gray-900 text-white border-l-4 border-blue-400'
+      };
+      toast.className = `${bgColors[type] || bgColors.info} px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // -------------------- 逆推里程碑演算法 --------------------
+    function calculateMilestones(startDateStr, dueDateStr, bufferHours) {
+      const bufferDays = Math.ceil((bufferHours || 48) / 24);
+      const personalDeadlineStr = addDays(dueDateStr, -bufferDays);
+
+      const sParts = String(startDateStr).split('-').map(Number);
+      const eParts = String(personalDeadlineStr).split('-').map(Number);
+      const start = sParts.length === 3 ? new Date(sParts[0], sParts[1] - 1, sParts[2]) : new Date(startDateStr);
+      const personalEnd = eParts.length === 3 ? new Date(eParts[0], eParts[1] - 1, eParts[2]) : new Date(personalDeadlineStr);
+      let totalWorkingDays = Math.max(4, Math.ceil((personalEnd - start) / (1000 * 60 * 60 * 24)));
+
+      const d1 = Math.max(1, Math.round(totalWorkingDays * 0.25));
+      const d2 = Math.max(1, Math.round(totalWorkingDays * 0.25));
+      const d3 = Math.max(1, Math.round(totalWorkingDays * 0.35));
+
+      const m1Date = addDays(startDateStr, d1);
+      const m2Date = addDays(m1Date, d2);
+      const m3Date = addDays(m2Date, d3);
+      const m4Date = personalDeadlineStr;
+
+      return {
+        personalDeadline: personalDeadlineStr,
+        milestones: [
+          { phaseName: 'Phase 1：調研與概念發想', weight: '25%', targetDate: m1Date },
+          { phaseName: 'Phase 2：草圖與初期打樣', weight: '25%', targetDate: m2Date },
+          { phaseName: 'Phase 3：深化設計與精修', weight: '35%', targetDate: m3Date },
+          { phaseName: 'Phase 4：排版輸出與緩衝', weight: '15%', targetDate: m4Date }
+        ]
+      };
+    }
+
+    // -------------------- 初始範例資料建構 --------------------
+    function createDemoData() {
+      const today = formatDate(new Date());
+      const dueDate1 = addDays(today, 16);
+      const calc1 = calculateMilestones(today, dueDate1, 48);
+
+      const proj1Id = 'proj_campus_wayfinding';
+      const proj2Id = 'proj_eco_packaging';
+
+      const dueDate2 = addDays(today, 9);
+      const calc2 = calculateMilestones(addDays(today, -5), dueDate2, 48);
+
+      return {
+        projects: [
+          {
+            id: proj1Id,
+            title: '校園導視系統再設計 (Campus Wayfinding)',
+            category: '視覺傳達',
+            startDate: today,
+            dueDate: dueDate1,
+            bufferHours: 48,
+            personalDeadline: calc1.personalDeadline,
+            milestones: calc1.milestones
+          },
+          {
+            id: proj2Id,
+            title: '模組化永續茶葉包裝結構設計',
+            category: '工業設計',
+            startDate: addDays(today, -5),
+            dueDate: dueDate2,
+            bufferHours: 48,
+            personalDeadline: calc2.personalDeadline,
+            milestones: calc2.milestones
+          }
+        ],
+        tasks: [
+          {
+            id: 't_1',
+            projectId: proj1Id,
+            phase: '調研',
+            title: '實地踏查校園三大迷路熱點並拍攝動線照',
+            status: 'done',
+            energyLevel: 'low',
+            estimatedMins: 90
+          },
+          {
+            id: 't_2',
+            projectId: proj1Id,
+            phase: '打樣',
+            title: '繪製 3 組高對比指標 Icon 系統草圖',
+            status: 'doing',
+            energyLevel: 'high',
+            estimatedMins: 120
+          },
+          {
+            id: 't_3',
+            projectId: proj1Id,
+            phase: '深化',
+            title: '建立建築立面與指標比例尺模擬圖 (Mockup)',
+            status: 'this_week',
+            energyLevel: 'high',
+            estimatedMins: 90
+          },
+          {
+            id: 't_4',
+            projectId: proj1Id,
+            phase: '深化',
+            title: '整理字體規範與無障礙色彩對比度檢測表',
+            status: 'this_week',
+            energyLevel: 'low',
+            estimatedMins: 60
+          },
+          {
+            id: 't_5',
+            projectId: proj1Id,
+            phase: '輸出',
+            title: '輸出 A1 評圖展板與雷切壓克力打樣送件',
+            status: 'todo',
+            energyLevel: 'low',
+            estimatedMins: 120
+          },
+          {
+            id: 't_6',
+            projectId: proj2Id,
+            phase: '打樣',
+            title: '測試無膠水卡榫紙盒展開圖結構強度',
+            status: 'this_week',
+            energyLevel: 'high',
+            estimatedMins: 90
+          },
+          {
+            id: 't_7',
+            projectId: proj2Id,
+            phase: '輸出',
+            title: '去背精修白模棚拍照片 (共 6 張視角)',
+            status: 'this_week',
+            energyLevel: 'low',
+            estimatedMins: 60
+          }
+        ],
+        timeboxes: [
+          { id: 'tb_1', startMins: 10 * 60, durationMins: 90, taskId: 't_3' },
+          { id: 'tb_2', startMins: 14 * 60, durationMins: 60, taskId: 't_4' }
+        ],
+        designLogs: [
+          {
+            id: 'log_1',
+            projectId: proj1Id,
+            versionTag: 'v1.0 第一次草圖評圖',
+            imageBase64: '',
+            critiqueNote: '教授指出：目前使用的細線條建築剪影在 10 公尺外會糊成一團，且未考慮色弱使用者的辨識度。',
+            decisionNote: '決定捨棄複雜插畫風，改採幾何色塊與「黃底黑字」高對比系統，並加入中英文雙語基線對齊規範。',
+            createdAt: addDays(today, -2)
+          }
+        ],
+        currentView: 'dashboard',
+        activeProjectId: proj1Id,
+        activeProjectTab: 'kanban',
+        energyFilter: 'all'
+      };
+    }
+
+    // -------------------- 持久化儲存讀寫 --------------------
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = { ...appState, ...parsed };
+          // 相容舊資料格式補齊欄位
+          appState.tasks = (appState.tasks || []).map(t => ({
+            phase: '深化',
+            ...t
+          }));
+          appState.timeboxes = (appState.timeboxes || []).map(tb => ({
+            id: tb.id,
+            taskId: tb.taskId,
+            startMins: tb.startMins !== undefined ? tb.startMins : (tb.hour || 9) * 60,
+            durationMins: tb.durationMins || 60
+          }));
+        } else {
+          appState = createDemoData();
+          saveState();
+        }
+      } catch (e) {
+        console.error('讀取本地資料失敗，載入預設範例', e);
+        appState = createDemoData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('儲存空間已滿（可能因上傳過多高解析圖片），建議先匯出 JSON 備份！', 'warning');
+      }
+    }
+
+    function resetToDemoData() {
+      appState = createDemoData();
+      saveState();
+      renderAll();
+      showToast('已重置為初始設計系範例專案資料', 'success');
+    }
+
+    // -------------------- 工作內容文字與屬性即時編輯 (Inline Edit) --------------------
+    function startInlineEditTask(taskId, event) {
+      if (event) event.stopPropagation();
+      const titleEl = document.querySelector(`[data-task-title-id="${taskId}"]`);
+      if (!titleEl || titleEl.querySelector('input')) return;
+
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const cardEl = titleEl.closest('[draggable="true"]');
+      if (cardEl) cardEl.setAttribute('draggable', 'false');
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = task.title;
+      input.className = 'w-full px-2 py-1 text-sm font-medium text-gray-900 bg-blue-50/60 border border-blue-500 rounded-md outline-none focus:ring-2 focus:ring-blue-400';
+
+      let committed = false;
+      const commitEdit = () => {
+        if (committed) return;
+        committed = true;
+        const nextVal = input.value.trim();
+        if (nextVal && nextVal !== task.title) {
+          task.title = nextVal;
+          saveState();
+          showToast('工作內容文字已更新', 'success');
+        }
+        renderAll();
+      };
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitEdit();
+        } else if (e.key === 'Escape') {
+          committed = true;
+          renderAll();
+        }
+      });
+
+      input.addEventListener('blur', commitEdit);
+      input.addEventListener('click', (e) => e.stopPropagation());
+
+      titleEl.innerHTML = '';
+      titleEl.appendChild(input);
+      input.focus();
+      input.select();
+    }
+
+    function cycleTaskPhase(taskId, event) {
+      if (event) event.stopPropagation();
+      const phases = ['調研', '打樣', '深化', '輸出'];
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const idx = phases.indexOf(task.phase || '深化');
+      task.phase = phases[(idx + 1) % phases.length];
+      saveState();
+      renderAll();
+    }
+
+    function toggleTaskEnergy(taskId, event) {
+      if (event) event.stopPropagation();
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.energyLevel = task.energyLevel === 'high' ? 'low' : 'high';
+      saveState();
+      renderAll();
+    }
+
+    // -------------------- 視圖與導覽控制 --------------------
+    function switchView(viewName, projectId = null) {
+      appState.currentView = viewName;
+      if (projectId) {
+        appState.activeProjectId = projectId;
+      }
+      saveState();
+      renderAll();
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+    }
+
+    function switchProjectTab(tabName) {
+      appState.activeProjectTab = tabName;
+      saveState();
+      renderProjectWorkspace();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // -------------------- 渲染總覽儀表板 (Dashboard) --------------------
+    function renderDashboard() {
+      const todayStr = formatDate(new Date());
+      document.getElementById('today-date-label').textContent = todayStr;
+
+      // 1. 專案狀態列（純淨進度條：內部不放任何文字，進度與階段標示於外側與工作卡片上）
+      const cardsContainer = document.getElementById('dashboard-project-cards');
+      if (appState.projects.length === 0) {
+        cardsContainer.innerHTML = `
+          <div class="col-span-full bg-white border border-dashed border-gray-300 rounded-xl p-6 text-center">
+            <p class="text-sm text-gray-500 mb-2">目前還沒有任何設計專案</p>
+            <button onclick="openNewProjectModal()" class="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg">+ 建立第一個設計專案</button>
+          </div>`;
+      } else {
+        cardsContainer.innerHTML = appState.projects.map(proj => {
+          const projTasks = appState.tasks.filter(t => t.projectId === proj.id);
+          const doneCount = projTasks.filter(t => t.status === 'done').length;
+          const progress = projTasks.length > 0 ? Math.round((doneCount / projTasks.length) * 100) : 0;
+          const daysLeft = getDaysDiff(proj.personalDeadline);
+          const isUrgent = daysLeft <= 3;
+
+          return `
+            <div onclick="switchView('project', '${proj.id}')" class="bg-white border border-gray-200 hover:border-blue-400 rounded-xl p-4 shadow-xs cursor-pointer transition-all group">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-600">${escapeHtml(proj.category)}</span>
+                <span class="text-xs font-mono font-bold ${isUrgent ? 'text-orange-600 bg-orange-50' : 'text-blue-600 bg-blue-50'} px-2 py-0.5 rounded">
+                  ${daysLeft >= 0 ? `緩衝死線剩 ${daysLeft} 天` : `已逾緩衝期 ${Math.abs(daysLeft)} 天`}
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <h4 class="font-bold text-gray-900 text-sm group-hover:text-blue-600 transition-colors truncate">${escapeHtml(proj.title)}</h4>
+                <span class="text-xs font-mono font-semibold text-gray-500 shrink-0">${progress}%</span>
+              </div>
+              <!-- 純淨進度條：內部完全不放任何文字 -->
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full ${progress === 100 ? 'bg-emerald-500' : 'bg-blue-600'} rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 2. 左欄：本週任務池（工作內容上方清晰標示階段、專案與狀態文字，並支援點擊直接修改工作文字）
+      const poolContainer = document.getElementById('dashboard-task-pool');
+      let weeklyTasks = appState.tasks.filter(t => t.status === 'this_week' || t.status === 'doing');
+      if (appState.energyFilter !== 'all') {
+        weeklyTasks = weeklyTasks.filter(t => t.energyLevel === appState.energyFilter);
+      }
+      document.getElementById('this-week-count').textContent = weeklyTasks.length;
+
+      ['all', 'high', 'low'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (appState.energyFilter === f) {
+          btn.className = 'flex-1 py-1.5 px-2 rounded-md bg-white text-gray-900 shadow-xs font-semibold transition-all';
+        } else {
+          btn.className = 'flex-1 py-1.5 px-2 rounded-md text-gray-500 hover:text-gray-800 transition-all';
+        }
+      });
+
+      if (weeklyTasks.length === 0) {
+        poolContainer.innerHTML = `<div class="text-center py-10 text-xs text-gray-400">目前篩選條件下沒有本週任務<br>可點擊右上角「+」新增任務</div>`;
+      } else {
+        poolContainer.innerHTML = weeklyTasks.map(task => {
+          const proj = appState.projects.find(p => p.id === task.projectId);
+          const isHigh = task.energyLevel === 'high';
+          const phase = task.phase || '深化';
+          const phaseBadgeStyle = PHASE_STYLES[phase] || PHASE_STYLES['深化'];
+          const statusLabel = task.status === 'doing' ? '進行中' : '本週目標';
+
+          return `
+            <div draggable="true" ondragstart="handleTaskDragStart(event, '${task.id}')"
+                 class="p-3 bg-white border border-gray-200 hover:border-blue-400 rounded-xl shadow-2xs cursor-grab active:cursor-grabbing transition-all group">
+              <!-- 工作內容上方標示文字：階段徽章 + 狀態 + 所屬專案 + 腦力標籤 -->
+              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <button type="button" onclick="cycleTaskPhase('${task.id}', event)" title="點擊切換設計階段"
+                          class="text-[11px] font-bold px-2 py-0.5 rounded border ${phaseBadgeStyle} hover:opacity-80 transition-opacity shrink-0">
+                    階段：${phase}
+                  </button>
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${task.status === 'doing' ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'} shrink-0">
+                    ${statusLabel}
+                  </span>
+                </div>
+                <button type="button" onclick="toggleTaskEnergy('${task.id}', event)" title="點擊切換腦力消耗度"
+                        class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isHigh ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-slate-100 text-slate-600'} shrink-0">
+                  ${isHigh ? '⚡ 高創造力' : '⚙️ 機械式'}
+                </button>
+              </div>
+
+              <div class="text-[11px] text-gray-400 truncate mb-1">
+                專案：${proj ? escapeHtml(proj.title) : '未分類專案'}
+              </div>
+
+              <!-- 可直接點擊編輯的工作內容文字 -->
+              <div class="flex items-start justify-between gap-2 mb-2.5">
+                <div data-task-title-id="${task.id}" onclick="startInlineEditTask('${task.id}', event)"
+                     title="點擊可直接修改工作內容文字"
+                     class="flex-1 text-sm font-semibold text-gray-800 hover:text-blue-700 hover:bg-blue-50/50 rounded px-1 -mx-1 py-0.5 cursor-text leading-snug transition-colors">
+                  ${escapeHtml(task.title)}
+                </div>
+                <button type="button" onclick="startInlineEditTask('${task.id}', event)"
+                        class="p-1 text-gray-300 hover:text-blue-600 rounded opacity-70 group-hover:opacity-100 transition-opacity shrink-0" title="編輯工作內容文字">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
+                <span class="font-mono text-gray-400 flex items-center gap-1">
+                  <i data-lucide="clock" class="w-3 h-3"></i> 預估 ${task.estimatedMins}m
+                </span>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="openScheduleSlotModal('${task.id}')" class="px-2 py-1 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-md font-medium transition-colors">
+                    + 排入時段
+                  </button>
+                  <button onclick="markTaskDone('${task.id}')" class="p-1 text-gray-400 hover:text-emerald-600 rounded" title="標記為已完成">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 3. 右欄：今日時間箱日曆（半小時精度網格，支援拖曳移動時間塊與底部拉桿調整時長）
+      renderDailyTimeline();
+    }
+
+    function renderDailyTimeline() {
+      const timelineContainer = document.getElementById('timebox-timeline');
+      const totalSlots = (END_MINUTES - START_MINUTES) / 30; // 32 個 30 分鐘時段 (08:00 - 23:30)
+      const totalHeightPx = totalSlots * SLOT_HEIGHT_PX;
+
+      // 生成背景 30 分鐘吸附格子
+      let slotsHtml = '';
+      for (let i = 0; i < totalSlots; i++) {
+        const slotStartMins = START_MINUTES + i * 30;
+        const isHourMark = slotStartMins % 60 === 0;
+        const label = isHourMark ? minsToTimeStr(slotStartMins) : '';
+
+        slotsHtml += `
+          <div class="flex items-stretch border-b ${isHourMark ? 'border-gray-200/80' : 'border-dashed border-gray-100'} group transition-colors"
+               style="height: ${SLOT_HEIGHT_PX}px;"
+               ondragover="handleTimelineSlotDragOver(event)"
+               ondragleave="handleTimelineSlotDragLeave(event)"
+               ondrop="handleTimelineSlotDrop(event, ${slotStartMins})">
+            <div class="w-16 px-2.5 flex items-start justify-end pt-1 font-mono text-[11px] ${isHourMark ? 'text-gray-500 font-semibold' : 'text-gray-300'} border-r border-gray-100 shrink-0 select-none">
+              ${label}
+            </div>
+            <div class="flex-1 px-2 flex items-center">
+              <span class="text-[10px] text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                拖曳至此排入 ${minsToTimeStr(slotStartMins)}
+              </span>
+            </div>
+          </div>
+        `;
+      }
+
+      // 生成覆蓋在時間軸上的可移動、可拉伸調整時長的時間塊
+      const blocksHtml = appState.timeboxes.map(tb => {
+        const task = appState.tasks.find(t => t.id === tb.taskId);
+        if (!task) return '';
+        const proj = appState.projects.find(p => p.id === task.projectId);
+        const isHigh = task.energyLevel === 'high';
+        const phase = task.phase || '深化';
+
+        const clampedStart = Math.max(START_MINUTES, Math.min(END_MINUTES - 30, tb.startMins));
+        const maxAllowedDuration = END_MINUTES - clampedStart;
+        const effectiveDuration = Math.max(30, Math.min(maxAllowedDuration, tb.durationMins || 60));
+
+        const topPx = ((clampedStart - START_MINUTES) / 30) * SLOT_HEIGHT_PX + 2;
+        const heightPx = (effectiveDuration / 30) * SLOT_HEIGHT_PX - 4;
+        const timeRangeLabel = `${minsToTimeStr(clampedStart)} - ${minsToTimeStr(clampedStart + effectiveDuration)}`;
+        const isCompact = effectiveDuration <= 30;
+
+        return `
+          <div id="tb-block-${tb.id}"
+               draggable="true"
+               ondragstart="handleTimeboxDragStart(event, '${tb.id}')"
+               style="top: ${topPx}px; height: ${heightPx}px; left: 72px; right: 10px;"
+               class="absolute z-10 rounded-lg border shadow-xs flex flex-col justify-between px-2.5 ${isCompact ? 'py-0.5' : 'py-1.5'} cursor-grab active:cursor-grabbing select-none transition-shadow hover:shadow-md ${isHigh ? 'bg-blue-50/95 border-blue-300 text-blue-950' : 'bg-slate-100/95 border-slate-300 text-slate-900'}">
+            
+            <!-- 頂部：時間區間 + 階段標示 + 微調/刪除按鈕 -->
+            <div class="flex items-center justify-between gap-1.5 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0 truncate">
+                <i data-lucide="grip-vertical" class="w-3.5 h-3.5 opacity-40 shrink-0"></i>
+                <span data-tb-time-label="${tb.id}" class="font-mono text-[11px] font-bold ${isHigh ? 'text-blue-700' : 'text-slate-700'} shrink-0">
+                  ${timeRangeLabel}
+                </span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-white/80 text-gray-700 shrink-0">
+                  ${phase}
+                </span>
+                ${isCompact ? `<span class="text-xs font-bold truncate ${task.status === 'done' ? 'line-through opacity-50' : ''}">${escapeHtml(task.title)}</span>` : ''}
+              </div>
+
+              <!-- 操作按鈕列：上移30m / 下移30m / 完成 / 移除 -->
+              <div class="flex items-center gap-0.5 shrink-0 bg-white/70 rounded px-1 py-0.5" onmousedown="event.stopPropagation()">
+                <button type="button" onclick="nudgeTimebox('${tb.id}', -30)" class="p-0.5 hover:bg-white rounded text-gray-500 hover:text-blue-600" title="提前 30 分鐘">
+                  <i data-lucide="chevron-up" class="w-3 h-3"></i>
+                </button>
+                <button type="button" onclick="nudgeTimebox('${tb.id}', 30)" class="p-0.5 hover:bg-white rounded text-gray-500 hover:text-blue-600" title="延後 30 分鐘">
+                  <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <button type="button" onclick="markTaskDone('${task.id}')" class="p-0.5 hover:bg-white rounded text-emerald-600" title="完成此工作">
+                  <i data-lucide="check" class="w-3 h-3"></i>
+                </button>
+                <button type="button" onclick="removeTimebox('${tb.id}')" class="p-0.5 hover:bg-white rounded text-gray-400 hover:text-red-500" title="從今日行程移除">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 中間：工作內容標題與專案名稱（高度 > 30分鐘時顯示） -->
+            ${!isCompact ? `
+              <div class="min-w-0 my-auto">
+                <div class="text-xs font-bold truncate ${task.status === 'done' ? 'line-through opacity-50' : ''}">${escapeHtml(task.title)}</div>
+                ${effectiveDuration >= 90 && proj ? `<div class="text-[10px] opacity-65 truncate mt-0.5">專案：${escapeHtml(proj.title)}</div>` : ''}
+              </div>
+            ` : ''}
+
+            <!-- 底部拉桿：拖曳上下調整工作時長 (Resize Handle) -->
+            <div onmousedown="startResizeTimebox(event, '${tb.id}')"
+                 ontouchstart="startResizeTimebox(event, '${tb.id}')"
+                 title="上下拖曳調整工作時長 (以 30 分鐘為單位)"
+                 class="h-2 -mx-2.5 -mb-1 flex items-center justify-center cursor-ns-resize group/resize">
+              <span class="w-8 h-1 rounded-full ${isHigh ? 'bg-blue-300 group-hover/resize:bg-blue-600' : 'bg-slate-300 group-hover/resize:bg-slate-600'} transition-colors"></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      timelineContainer.innerHTML = `
+        <div class="relative" style="height: ${totalHeightPx}px;">
+          ${slotsHtml}
+          ${blocksHtml}
+        </div>
+      `;
+    }
+
+    // -------------------- 渲染專案工作區 (Project Workspace) --------------------
+    function renderProjectWorkspace() {
+      const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+      if (!proj) {
+        switchView('dashboard');
+        return;
+      }
+
+      document.getElementById('ws-category-badge').textContent = proj.category;
+      document.getElementById('ws-project-title').textContent = proj.title;
+      document.getElementById('ws-buffer-hours').textContent = proj.bufferHours;
+      document.getElementById('ws-personal-deadline').textContent = proj.personalDeadline;
+      document.getElementById('ws-final-deadline').textContent = proj.dueDate;
+
+      const daysLeft = getDaysDiff(proj.personalDeadline);
+      const badge = document.getElementById('ws-countdown-badge');
+      badge.textContent = daysLeft >= 0 ? `距離個人緩衝死線 ${daysLeft} 天` : `已超過緩衝死線 ${Math.abs(daysLeft)} 天`;
+      badge.className = `text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md ${daysLeft <= 3 ? 'bg-red-50 text-red-600' : 'bg-orange-50 text-orange-700'}`;
+
+      ['kanban', 'log', 'export'].forEach(tab => {
+        const btn = document.getElementById(`tab-btn-${tab}`);
+        const content = document.getElementById(`tab-content-${tab}`);
+        if (appState.activeProjectTab === tab) {
+          btn.className = 'px-4 py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 whitespace-nowrap';
+          content.classList.remove('hidden');
+        } else {
+          btn.className = 'px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 flex items-center gap-2 whitespace-nowrap';
+          content.classList.add('hidden');
+        }
+      });
+
+      const milestonesGrid = document.getElementById('ws-milestones-grid');
+      milestonesGrid.innerHTML = proj.milestones.map(m => {
+        const mDays = getDaysDiff(m.targetDate);
+        const isPassed = mDays < 0;
+        return `
+          <div class="p-3 rounded-xl border ${isPassed ? 'bg-gray-50 border-gray-200 opacity-75' : 'bg-blue-50/40 border-blue-100'}">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold text-gray-800">${escapeHtml(m.phaseName)}</span>
+              <span class="font-mono text-[11px] px-1.5 py-0.5 bg-white rounded border border-gray-200 text-gray-600">${escapeHtml(m.weight)}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs mt-2">
+              <span class="font-mono text-gray-500">死線：${m.targetDate}</span>
+              <span class="font-mono font-semibold ${mDays <= 2 && mDays >= 0 ? 'text-orange-600' : 'text-blue-600'}">
+                ${mDays >= 0 ? `剩 ${mDays} 天` : '已過期'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 渲染四欄看板（支援直接修改任務標題與階段標示）
+      const statuses = ['todo', 'this_week', 'doing', 'done'];
+      const projTasks = appState.tasks.filter(t => t.projectId === proj.id);
+
+      statuses.forEach(status => {
+        const colTasks = projTasks.filter(t => t.status === status);
+        document.getElementById(`count-${status}`).textContent = colTasks.length;
+        const colEl = document.getElementById(`kanban-col-${status}`);
+
+        colEl.innerHTML = colTasks.map(task => {
+          const isHigh = task.energyLevel === 'high';
+          const phase = task.phase || '深化';
+          const phaseBadgeStyle = PHASE_STYLES[phase] || PHASE_STYLES['深化'];
+
+          return `
+            <div draggable="true" ondragstart="handleTaskDragStart(event, '${task.id}')"
+                 class="bg-white p-3 rounded-xl border border-gray-200 shadow-2xs cursor-grab active:cursor-grabbing hover:border-blue-400 transition-all group">
+              <div class="flex items-center justify-between gap-1.5 mb-2">
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="cycleTaskPhase('${task.id}', event)" title="點擊切換設計階段"
+                          class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${phaseBadgeStyle}">
+                    階段：${phase}
+                  </button>
+                  <button type="button" onclick="toggleTaskEnergy('${task.id}', event)" title="點擊切換腦力等級"
+                          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${isHigh ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}">
+                    ${isHigh ? '⚡ 高創造力' : '⚙️ 機械式'}
+                  </button>
+                </div>
+                <div class="flex items-center gap-0.5">
+                  <button type="button" onclick="startInlineEditTask('${task.id}', event)" class="text-gray-300 hover:text-blue-600 p-0.5" title="編輯工作文字">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" onclick="deleteTask('${task.id}')" class="text-gray-300 hover:text-red-500 p-0.5" title="刪除任務">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div data-task-title-id="${task.id}" onclick="startInlineEditTask('${task.id}', event)"
+                   title="點擊可直接修改工作內容文字"
+                   class="text-sm font-medium text-gray-800 hover:text-blue-700 hover:bg-blue-50/50 rounded px-1 -mx-1 py-0.5 cursor-text mb-2.5 ${status === 'done' ? 'line-through text-gray-400' : ''}">
+                ${escapeHtml(task.title)}
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-[11px] text-gray-400">
+                <span class="font-mono">${task.estimatedMins} mins</span>
+                <select onchange="changeTaskStatus('${task.id}', this.value)" class="bg-gray-50 border border-gray-200 rounded px-1.5 py-0.5 text-gray-600 outline-none">
+                  <option value="todo" ${status === 'todo' ? 'selected' : ''}>待辦</option>
+                  <option value="this_week" ${status === 'this_week' ? 'selected' : ''}>本週目標</option>
+                  <option value="doing" ${status === 'doing' ? 'selected' : ''}>進行中</option>
+                  <option value="done" ${status === 'done' ? 'selected' : ''}>已完成</option>
+                </select>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+
+      const logsList = document.getElementById('ws-design-logs-list');
+      const projLogs = appState.designLogs.filter(l => l.projectId === proj.id);
+
+      if (projLogs.length === 0) {
+        logsList.innerHTML = `<div class="pl-8 py-6 text-xs text-gray-400">尚無版本迭代紀錄，請從左側表單新增你的第一次評圖紀錄！</div>`;
+      } else {
+        logsList.innerHTML = projLogs.map(log => `
+          <div class="relative pl-9">
+            <span class="absolute left-2 top-1.5 w-3.5 h-3.5 rounded-full bg-blue-600 ring-4 ring-blue-50"></span>
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-studio-dark text-white">${escapeHtml(log.versionTag)}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono text-gray-400">${log.createdAt}</span>
+                  <button onclick="deleteDesignLog('${log.id}')" class="text-gray-400 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              ${log.imageBase64 ? `<img src="${log.imageBase64}" alt="${escapeHtml(log.versionTag)}" class="w-full max-h-64 object-contain bg-white rounded-lg border border-gray-200 p-1" />` : ''}
+              <div class="text-xs space-y-1.5">
+                <div class="p-2.5 bg-orange-50/70 border border-orange-100 rounded-lg text-gray-800">
+                  <span class="font-bold text-orange-700 block mb-0.5">💬 評圖反饋 (Critique)：</span>
+                  ${escapeHtml(log.critiqueNote)}
+                </div>
+                <div class="p-2.5 bg-blue-50/70 border border-blue-100 rounded-lg text-gray-800">
+                  <span class="font-bold text-blue-700 block mb-0.5">💡 設計決策邏輯 (Decision)：</span>
+                  ${escapeHtml(log.decisionNote)}
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      renderPortfolioExport(proj, projTasks, projLogs);
+    }
+
+    function renderPortfolioExport(proj, projTasks, projLogs) {
+      const doneTasks = projTasks.filter(t => t.status === 'done');
+
+      let md = `# ${proj.title}\n\n`;
+      md += `- **設計領域**：${proj.category}\n`;
+      md += `- **執行週期**：${proj.startDate} 至 ${proj.dueDate}\n`;
+      md += `- **專案完成度**：已完成 ${doneTasks.length} / ${projTasks.length} 項關鍵設計任務\n\n`;
+      md += `---\n\n`;
+
+      md += `## 一、 設計流程與階段里程碑 (Design Process)\n\n`;
+      proj.milestones.forEach(m => {
+        md += `- **${m.phaseName}**（時間佔比 ${m.weight}）：目標完成日 ${m.targetDate}\n`;
+      });
+      md += `\n`;
+
+      md += `## 二、 設計迭代與決策脈絡 (Design Iterations & Decisions)\n\n`;
+      if (projLogs.length === 0) {
+        md += `*（尚未建立設計決策日誌，建議於每次評圖後補充版本迭代紀錄）*\n\n`;
+      } else {
+        projLogs.forEach(log => {
+          md += `### ${log.versionTag} (${log.createdAt})\n`;
+          md += `- **面臨問題與評圖反饋**：${log.critiqueNote}\n`;
+          md += `- **設計決策與解決方案**：${log.decisionNote}\n\n`;
+        });
+      }
+
+      md += `## 三、 關鍵執行成果清單 (Key Deliverables)\n\n`;
+      if (doneTasks.length === 0) {
+        md += `- 專案持續推進中...\n`;
+      } else {
+        doneTasks.forEach(t => {
+          md += `- [x] [${t.phase || '深化'}] ${t.title}\n`;
+        });
+      }
+
+      document.getElementById('portfolio-markdown-raw').value = md;
+
+      const previewEl = document.getElementById('portfolio-print-area');
+      previewEl.innerHTML = `
+        <div class="border-b border-gray-200 pb-4 mb-5">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">${escapeHtml(proj.category)} · PORTFOLIO CASE STUDY</span>
+          <h1 class="text-2xl font-bold text-gray-900 mt-1">${escapeHtml(proj.title)}</h1>
+          <p class="text-xs text-gray-500 font-mono mt-1">執行期間：${proj.startDate} — ${proj.dueDate}</p>
+        </div>
+
+        <div class="mb-6">
+          <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-2">01 / 專案時程架構</h2>
+          <div class="grid grid-cols-2 gap-2">
+            ${proj.milestones.map(m => `
+              <div class="p-2.5 bg-gray-50 rounded-lg border border-gray-100 text-xs">
+                <div class="font-bold text-gray-800">${escapeHtml(m.phaseName)}</div>
+                <div class="text-gray-500 font-mono mt-0.5">${m.targetDate} (${escapeHtml(m.weight)})</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">02 / 設計迭代與決策脈絡</h2>
+          ${projLogs.length === 0 ? '<p class="text-xs text-gray-400">尚無設計決策紀錄</p>' : projLogs.map(log => `
+            <div class="mb-4 p-3.5 border border-gray-200 rounded-xl space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-sm text-gray-900">${escapeHtml(log.versionTag)}</span>
+                <span class="text-xs font-mono text-gray-400">${log.createdAt}</span>
+              </div>
+              ${log.imageBase64 ? `<img src="${log.imageBase64}" class="w-full max-h-48 object-contain rounded border border-gray-100" />` : ''}
+              <p class="text-xs text-gray-600"><strong>問題反饋：</strong>${escapeHtml(log.critiqueNote)}</p>
+              <p class="text-xs text-gray-800"><strong>設計決策：</strong>${escapeHtml(log.decisionNote)}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div>
+          <h2 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-2">03 / 已完成產出項目</h2>
+          <ul class="list-disc list-inside text-xs text-gray-700 space-y-1">
+            ${doneTasks.length > 0 ? doneTasks.map(t => `<li>[${t.phase || '深化'}] ${escapeHtml(t.title)}</li>`).join('') : '<li>專案執行中</li>'}
+          </ul>
+        </div>
+      `;
+    }
+
+    // -------------------- 側邊欄與全局渲染 --------------------
+    function renderSidebar() {
+      const dashBtn = document.getElementById('nav-dashboard');
+      if (appState.currentView === 'dashboard') {
+        dashBtn.className = 'w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold rounded-lg bg-blue-50 text-blue-700 transition-colors';
+      } else {
+        dashBtn.className = 'w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-lg text-gray-600 hover:bg-gray-100 transition-colors';
+      }
+
+      const listContainer = document.getElementById('sidebar-project-list');
+      listContainer.innerHTML = appState.projects.map(proj => {
+        const isActive = appState.currentView === 'project' && appState.activeProjectId === proj.id;
+        return `
+          <button onclick="switchView('project', '${proj.id}')"
+                  class="w-full flex items-center justify-between px-3 py-2 text-left text-xs rounded-lg transition-colors ${isActive ? 'bg-studio-dark text-white font-semibold' : 'text-gray-700 hover:bg-gray-100 font-medium'}">
+            <span class="truncate pr-2">${escapeHtml(proj.title)}</span>
+            <span class="w-2 h-2 rounded-full shrink-0 ${isActive ? 'bg-blue-400' : 'bg-gray-300'}"></span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderSidebar();
+      if (appState.currentView === 'dashboard') {
+        document.getElementById('view-dashboard').classList.remove('hidden');
+        document.getElementById('view-project').classList.add('hidden');
+        renderDashboard();
+      } else {
+        document.getElementById('view-dashboard').classList.add('hidden');
+        document.getElementById('view-project').classList.remove('hidden');
+        renderProjectWorkspace();
+      }
+      lucide.createIcons();
+    }
+
+    // -------------------- 拖曳與時間塊調整操作 (Drag, Reschedule & Resize) --------------------
+    function handleTaskDragStart(event, taskId) {
+      dragPayload = { type: 'task', id: taskId };
+      event.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+      event.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleTimeboxDragStart(event, tbId) {
+      if (resizingState) {
+        event.preventDefault();
+        return;
+      }
+      dragPayload = { type: 'timebox', id: tbId };
+      event.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+      event.dataTransfer.effectAllowed = 'move';
+      event.currentTarget.style.opacity = '0.55';
+    }
+
+    function handleTimelineSlotDragOver(event) {
+      event.preventDefault();
+      event.currentTarget.classList.add('slot-drag-over');
+    }
+
+    function handleTimelineSlotDragLeave(event) {
+      event.currentTarget.classList.remove('slot-drag-over');
+    }
+
+    function handleTimelineSlotDrop(event, slotStartMins) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('slot-drag-over');
+
+      let payload = dragPayload;
+      if (!payload) {
+        try {
+          payload = JSON.parse(event.dataTransfer.getData('text/plain'));
+        } catch (e) {
+          return;
+        }
+      }
+      dragPayload = null;
+      if (!payload) return;
+
+      if (payload.type === 'task') {
+        const task = appState.tasks.find(t => t.id === payload.id);
+        const duration = task ? Math.max(30, Math.round((task.estimatedMins || 60) / 30) * 30) : 60;
+        const clampedStart = Math.min(END_MINUTES - duration, slotStartMins);
+
+        appState.timeboxes.push({
+          id: generateId('tb'),
+          startMins: clampedStart,
+          durationMins: duration,
+          taskId: payload.id
+        });
+        saveState();
+        renderDailyTimeline();
+        lucide.createIcons();
+        showToast(`已排入 ${minsToTimeStr(clampedStart)} - ${minsToTimeStr(clampedStart + duration)}`, 'success');
+      } else if (payload.type === 'timebox') {
+        const tb = appState.timeboxes.find(item => item.id === payload.id);
+        if (tb) {
+          const clampedStart = Math.min(END_MINUTES - tb.durationMins, slotStartMins);
+          tb.startMins = clampedStart;
+          saveState();
+          renderDailyTimeline();
+          lucide.createIcons();
+          showToast(`已移動至 ${minsToTimeStr(clampedStart)} - ${minsToTimeStr(clampedStart + tb.durationMins)}`, 'success');
+        }
+      }
+    }
+
+    // 快捷按鈕上下移動 30 分鐘
+    function nudgeTimebox(tbId, deltaMins) {
+      const tb = appState.timeboxes.find(item => item.id === tbId);
+      if (!tb) return;
+      const nextStart = Math.max(START_MINUTES, Math.min(END_MINUTES - tb.durationMins, tb.startMins + deltaMins));
+      if (nextStart === tb.startMins) return;
+      tb.startMins = nextStart;
+      saveState();
+      renderDailyTimeline();
+      lucide.createIcons();
+    }
+
+    // 底部拉桿拖曳調整時長 (Resize Duration)
+    function startResizeTimebox(event, tbId) {
+      event.stopPropagation();
+      event.preventDefault();
+      const tb = appState.timeboxes.find(item => item.id === tbId);
+      if (!tb) return;
+
+      const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+      resizingState = {
+        tbId,
+        startY: clientY,
+        initialDurationMins: tb.durationMins || 60,
+        currentDurationMins: tb.durationMins || 60
+      };
+
+      const onMove = (moveEvent) => {
+        if (!resizingState) return;
+        const currY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+        const deltaY = currY - resizingState.startY;
+        const deltaSlots = Math.round(deltaY / SLOT_HEIGHT_PX);
+        const maxMins = END_MINUTES - tb.startMins;
+        const nextDuration = Math.max(30, Math.min(maxMins, resizingState.initialDurationMins + deltaSlots * 30));
+
+        resizingState.currentDurationMins = nextDuration;
+        const blockEl = document.getElementById(`tb-block-${tbId}`);
+        const labelEl = document.querySelector(`[data-tb-time-label="${tbId}"]`);
+        if (blockEl) {
+          blockEl.style.height = `${(nextDuration / 30) * SLOT_HEIGHT_PX - 4}px`;
+        }
+        if (labelEl) {
+          labelEl.textContent = `${minsToTimeStr(tb.startMins)} - ${minsToTimeStr(tb.startMins + nextDuration)}`;
+        }
+      };
+
+      const onEnd = () => {
+        if (!resizingState) return;
+        tb.durationMins = resizingState.currentDurationMins;
+        resizingState = null;
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onEnd);
+        document.removeEventListener('touchmove', onMove);
+        document.removeEventListener('touchend', onEnd);
+        saveState();
+        renderDailyTimeline();
+        lucide.createIcons();
+        showToast(`已調整時長為 ${tb.durationMins} 分鐘 (${minsToTimeStr(tb.startMins)} - ${minsToTimeStr(tb.startMins + tb.durationMins)})`, 'success');
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onEnd);
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onEnd);
+    }
+
+    // 看板跨欄拖曳放置
+    function handleKanbanDragOver(event) {
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-over');
+    }
+
+    function handleKanbanDragLeave(event) {
+      event.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleKanbanDrop(event, targetStatus) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-over');
+      let payload = dragPayload;
+      if (!payload) {
+        try {
+          payload = JSON.parse(event.dataTransfer.getData('text/plain'));
+        } catch (e) {
+          return;
+        }
+      }
+      dragPayload = null;
+      if (payload && payload.type === 'task') {
+        changeTaskStatus(payload.id, targetStatus);
+      }
+    }
+
+    // -------------------- 任務與專案操作 --------------------
+    function setEnergyFilter(filter) {
+      appState.energyFilter = filter;
+      saveState();
+      renderDashboard();
+      lucide.createIcons();
+    }
+
+    function changeTaskStatus(taskId, newStatus) {
+      const task = appState.tasks.find(t => t.id === taskId);
+      if (task) {
+        task.status = newStatus;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function markTaskDone(taskId) {
+      changeTaskStatus(taskId, 'done');
+      showToast('太棒了！工作項目已標記為完成', 'success');
+    }
+
+    function deleteTask(taskId) {
+      appState.tasks = appState.tasks.filter(t => t.id !== taskId);
+      appState.timeboxes = appState.timeboxes.filter(tb => tb.taskId !== taskId);
+      saveState();
+      renderAll();
+      showToast('已刪除任務', 'info');
+    }
+
+    function removeTimebox(tbId) {
+      appState.timeboxes = appState.timeboxes.filter(tb => tb.id !== tbId);
+      saveState();
+      renderDailyTimeline();
+      lucide.createIcons();
+    }
+
+    // 點擊按鈕排入時間箱
+    function openScheduleSlotModal(taskId) {
+      pendingScheduleTaskId = taskId;
+      const task = appState.tasks.find(t => t.id === taskId);
+      document.getElementById('schedule-task-name').textContent = task ? task.title : '';
+      const select = document.getElementById('schedule-hour-select');
+      let opts = '';
+      for (let m = START_MINUTES; m <= END_MINUTES - 30; m += 30) {
+        opts += `<option value="${m}">${minsToTimeStr(m)} 開始</option>`;
+      }
+      select.innerHTML = opts;
+      openModal('modal-schedule-slot');
+    }
+
+    function confirmScheduleSlot() {
+      const startMins = parseInt(document.getElementById('schedule-hour-select').value, 10);
+      if (pendingScheduleTaskId) {
+        const task = appState.tasks.find(t => t.id === pendingScheduleTaskId);
+        const duration = task ? Math.max(30, Math.round((task.estimatedMins || 60) / 30) * 30) : 60;
+        const clampedStart = Math.min(END_MINUTES - duration, startMins);
+
+        appState.timeboxes.push({
+          id: generateId('tb'),
+          startMins: clampedStart,
+          durationMins: duration,
+          taskId: pendingScheduleTaskId
+        });
+        saveState();
+        closeModal('modal-schedule-slot');
+        renderDailyTimeline();
+        lucide.createIcons();
+        showToast(`已排入 ${minsToTimeStr(clampedStart)} - ${minsToTimeStr(clampedStart + duration)}`, 'success');
+      }
+    }
+
+    // 新增專案彈窗
+    function openNewProjectModal() {
+      const defaultDue = addDays(formatDate(new Date()), 21);
+      const dueInput = document.getElementById('new-proj-due');
+      const titleInput = document.getElementById('new-proj-title');
+      if (dueInput) dueInput.value = defaultDue;
+      openModal('modal-new-project');
+      if (titleInput) {
+        setTimeout(() => titleInput.focus(), 50);
+      }
+    }
+
+    function handleCreateProject(event) {
+      if (event) event.preventDefault();
+      const titleInput = document.getElementById('new-proj-title');
+      const categoryInput = document.getElementById('new-proj-category');
+      const dueInput = document.getElementById('new-proj-due');
+      const bufferInput = document.getElementById('new-proj-buffer');
+
+      const title = titleInput ? titleInput.value.trim() : '';
+      if (!title) {
+        showToast('請輸入專案或課程作業名稱！', 'warning');
+        if (titleInput) titleInput.focus();
+        return;
+      }
+
+      const category = categoryInput ? categoryInput.value : '視覺傳達';
+      const startDate = formatDate(new Date());
+      const dueDate = (dueInput && dueInput.value) ? dueInput.value : addDays(startDate, 21);
+      const bufferHours = bufferInput ? (parseInt(bufferInput.value, 10) || 48) : 48;
+
+      const calc = calculateMilestones(startDate, dueDate, bufferHours);
+      const newProjId = generateId('proj');
+
+      const newProject = {
+        id: newProjId,
+        title,
+        category,
+        startDate,
+        dueDate,
+        bufferHours,
+        personalDeadline: calc.personalDeadline,
+        milestones: calc.milestones
+      };
+
+      appState.projects.push(newProject);
+
+      const defaultTasks = [
+        { phase: '調研', title: `收集 ${category} 相關競品與視覺參考案例`, status: 'this_week', energyLevel: 'low', estimatedMins: 60 },
+        { phase: '打樣', title: `繪製 5 組初期概念草圖與核心架構`, status: 'this_week', energyLevel: 'high', estimatedMins: 90 },
+        { phase: '深化', title: `建立第一版粗模 / Wireframe 進行測試`, status: 'todo', energyLevel: 'high', estimatedMins: 120 },
+        { phase: '輸出', title: `整理最終簡報排版與預留 ${bufferHours}h 輸出檢查`, status: 'todo', energyLevel: 'low', estimatedMins: 90 }
+      ];
+
+      defaultTasks.forEach(dt => {
+        appState.tasks.push({
+          id: generateId('task'),
+          projectId: newProjId,
+          ...dt
+        });
+      });
+
+      saveState();
+      closeModal('modal-new-project');
+      if (titleInput) titleInput.value = '';
+      switchView('project', newProjId);
+      showToast('已自動逆推四大階段死線並建立專案！', 'success');
+    }
+
+    function deleteCurrentProject() {
+      const projId = appState.activeProjectId;
+      appState.projects = appState.projects.filter(p => p.id !== projId);
+      const removedTaskIds = appState.tasks.filter(t => t.projectId === projId).map(t => t.id);
+      appState.tasks = appState.tasks.filter(t => t.projectId !== projId);
+      appState.timeboxes = appState.timeboxes.filter(tb => !removedTaskIds.includes(tb.taskId));
+      appState.designLogs = appState.designLogs.filter(l => l.projectId !== projId);
+      saveState();
+      switchView('dashboard');
+      showToast('專案已刪除', 'info');
+    }
+
+    // 新增任務彈窗
+    function openQuickTaskModal() {
+      populateTaskProjectSelect(appState.projects[0]?.id);
+      document.getElementById('task-status-select').value = 'this_week';
+      openModal('modal-new-task');
+    }
+
+    function openProjectTaskModal() {
+      populateTaskProjectSelect(appState.activeProjectId);
+      document.getElementById('task-status-select').value = 'todo';
+      openModal('modal-new-task');
+    }
+
+    function populateTaskProjectSelect(selectedId) {
+      const select = document.getElementById('task-proj-select');
+      select.innerHTML = appState.projects.map(p =>
+        `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`
+      ).join('');
+    }
+
+    function handleCreateTask(event) {
+      event.preventDefault();
+      const projectId = document.getElementById('task-proj-select').value;
+      const title = document.getElementById('task-title-input').value.trim();
+      const phase = document.getElementById('task-phase-select').value;
+      const energyLevel = document.getElementById('task-energy-select').value;
+      const estimatedMins = parseInt(document.getElementById('task-mins-select').value, 10);
+      const status = document.getElementById('task-status-select').value;
+
+      if (!projectId) {
+        showToast('請先建立至少一個設計專案！', 'warning');
+        return;
+      }
+
+      appState.tasks.push({
+        id: generateId('task'),
+        projectId,
+        phase,
+        title,
+        status,
+        energyLevel,
+        estimatedMins
+      });
+
+      saveState();
+      closeModal('modal-new-task');
+      document.getElementById('task-title-input').value = '';
+      renderAll();
+      showToast('已新增設計任務', 'success');
+    }
+
+    // -------------------- 設計決策日誌 (Design Log) --------------------
+    function previewLogImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // 使用 Canvas 壓縮圖片以節省 localStorage 空間
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 800;
+          const scale = Math.min(1, maxWidth / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingLogImageBase64 = canvas.toDataURL('image/jpeg', 0.75);
+
+          document.getElementById('log-image-preview').src = pendingLogImageBase64;
+          document.getElementById('log-image-preview-box').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearLogImagePreview() {
+      pendingLogImageBase64 = '';
+      document.getElementById('log-image-input').value = '';
+      document.getElementById('log-image-preview-box').classList.add('hidden');
+    }
+
+    function handleAddDesignLog(event) {
+      event.preventDefault();
+      const versionTag = document.getElementById('log-version').value.trim();
+      const critiqueNote = document.getElementById('log-critique').value.trim();
+      const decisionNote = document.getElementById('log-decision').value.trim();
+
+      appState.designLogs.unshift({
+        id: generateId('log'),
+        projectId: appState.activeProjectId,
+        versionTag,
+        imageBase64: pendingLogImageBase64,
+        critiqueNote,
+        decisionNote,
+        createdAt: formatDate(new Date())
+      });
+
+      saveState();
+      document.getElementById('log-version').value = '';
+      document.getElementById('log-critique').value = '';
+      document.getElementById('log-decision').value = '';
+      clearLogImagePreview();
+      renderProjectWorkspace();
+      lucide.createIcons();
+      showToast('設計決策紀錄已儲存！', 'success');
+    }
+
+    function deleteDesignLog(logId) {
+      appState.designLogs = appState.designLogs.filter(l => l.id !== logId);
+      saveState();
+      renderProjectWorkspace();
+      lucide.createIcons();
+    }
+
+    // -------------------- 匯出作品集草稿 --------------------
+    function copyPortfolioMarkdown() {
+      const textarea = document.getElementById('portfolio-markdown-raw');
+      textarea.select();
+      document.execCommand('copy');
+      showToast('已複製 Markdown 作品集草稿到剪貼簿！', 'success');
+    }
+
+    function downloadPortfolioMarkdown() {
+      const proj = appState.projects.find(p => p.id === appState.activeProjectId);
+      const content = document.getElementById('portfolio-markdown-raw').value;
+      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${proj ? proj.title : 'portfolio'}_作品集草稿.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已下載 .md 檔案', 'success');
+    }
+
+    // -------------------- 番茄鐘計時器 --------------------
+    function updatePomodoroDisplay() {
+      const mins = String(Math.floor(pomodoro.secondsLeft / 60)).padStart(2, '0');
+      const secs = String(pomodoro.secondsLeft % 60).padStart(2, '0');
+      document.getElementById('pomodoro-display').textContent = `${mins}:${secs}`;
+    }
+
+    function togglePomodoro() {
+      const btn = document.getElementById('pomodoro-toggle-btn');
+      if (pomodoro.isRunning) {
+        clearInterval(pomodoro.timerId);
+        pomodoro.isRunning = false;
+        btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i>`;
+      } else {
+        pomodoro.isRunning = true;
+        btn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5 text-orange-400"></i>`;
+        pomodoro.timerId = setInterval(() => {
+          if (pomodoro.secondsLeft > 0) {
+            pomodoro.secondsLeft--;
+            updatePomodoroDisplay();
+          } else {
+            clearInterval(pomodoro.timerId);
+            pomodoro.isRunning = false;
+            showToast('🍅 25 分鐘專注結束！起來喝口水休息 5 分鐘吧', 'success');
+            resetPomodoro();
+          }
+        }, 1000);
+      }
+      lucide.createIcons();
+    }
+
+    function resetPomodoro() {
+      clearInterval(pomodoro.timerId);
+      pomodoro.isRunning = false;
+      pomodoro.secondsLeft = 25 * 60;
+      updatePomodoroDisplay();
+      document.getElementById('pomodoro-toggle-btn').innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i>`;
+      lucide.createIcons();
+    }
+
+    // -------------------- 週檢視精靈 (Weekly Review Wizard) --------------------
+    function openWeeklyReviewModal() {
+      currentReviewStep = 1;
+      renderWeeklyReviewStep();
+      openModal('modal-weekly-review');
+    }
+
+    function changeReviewStep(delta) {
+      if (currentReviewStep === 3 && delta === 1) {
+        closeModal('modal-weekly-review');
+        renderAll();
+        showToast('🎉 週檢視完成！下週設計節奏已重新校準', 'success');
+        return;
+      }
+      currentReviewStep = Math.min(3, Math.max(1, currentReviewStep + delta));
+      renderWeeklyReviewStep();
+    }
+
+    function renderWeeklyReviewStep() {
+      // 更新步驟指示器樣式
+      [1, 2, 3].forEach(step => {
+        const ind = document.getElementById(`review-step-ind-${step}`);
+        if (step === currentReviewStep) {
+          ind.className = 'flex items-center gap-1.5 text-blue-600 font-bold';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center';
+        } else if (step < currentReviewStep) {
+          ind.className = 'flex items-center gap-1.5 text-emerald-600';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center';
+        } else {
+          ind.className = 'flex items-center gap-1.5 text-gray-400';
+          ind.querySelector('span').className = 'w-5 h-5 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center';
+        }
+      });
+
+      document.getElementById('review-prev-btn').classList.toggle('hidden', currentReviewStep === 1);
+      document.getElementById('review-next-btn').textContent = currentReviewStep === 3 ? '完成週檢視' : '下一步';
+
+      const body = document.getElementById('weekly-review-body');
+
+      if (currentReviewStep === 1) {
+        const unfinished = appState.tasks.filter(t => t.status === 'this_week' || t.status === 'doing');
+        body.innerHTML = `
+          <div class="text-xs text-gray-600 mb-2">以下是本週尚未完成的任務。請決定要<strong>「順延至下週（移回待辦池）」</strong>或<strong>「直接砍掉非核心細節」</strong>：</div>
+          ${unfinished.length === 0 ? '<div class="p-6 text-center text-xs text-emerald-600 bg-emerald-50 rounded-xl">太神啦！本週任務已全部清空！</div>' :
+            unfinished.map(t => `
+              <div class="flex items-center justify-between gap-2 p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs">
+                <span class="font-medium text-gray-800 truncate">${t.title}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="deferTaskToTodo('${t.id}')" class="px-2 py-1 bg-white border border-gray-300 hover:bg-blue-50 text-gray-700 rounded">移回待辦</button>
+                  <button onclick="deleteTaskInReview('${t.id}')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded">砍掉</button>
+                </div>
+              </div>
+            `).join('')
+          }
+        `;
+      } else if (currentReviewStep === 2) {
+        body.innerHTML = `
+          <div class="text-xs text-gray-600 mb-2">檢查各專案距離<strong>「個人 48h 緩衝死線」</strong>的剩餘天數，若時間緊迫請優先簡化模型或渲染數量：</div>
+          <div class="space-y-2.5">
+            ${appState.projects.map(p => {
+              const days = getDaysDiff(p.personalDeadline);
+              return `
+                <div class="p-3 rounded-xl border ${days <= 5 ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-gray-200'} flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-sm text-gray-900">${p.title}</div>
+                    <div class="text-xs text-gray-500 font-mono">緩衝死線：${p.personalDeadline}</div>
+                  </div>
+                  <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg ${days <= 5 ? 'bg-orange-600 text-white' : 'bg-blue-100 text-blue-800'}">
+                    剩餘 ${days} 天
+                  </span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (currentReviewStep === 3) {
+        const todoTasks = appState.tasks.filter(t => t.status === 'todo');
+        body.innerHTML = `
+          <div class="text-xs text-gray-600 mb-2">從待辦池挑選 <strong>1～3 個最關鍵的設計任務</strong>，排入下週的「本週目標」：</div>
+          ${todoTasks.length === 0 ? '<div class="p-6 text-center text-xs text-gray-400">待辦池目前沒有其他任務，可以直接完成週檢視！</div>' :
+            todoTasks.map(t => `
+              <div class="flex items-center justify-between gap-2 p-2.5 bg-white border border-gray-200 rounded-lg text-xs">
+                <span class="font-medium text-gray-800">${t.title}</span>
+                <button onclick="promoteTaskToThisWeek('${t.id}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded">
+                  + 排入本週目標
+                </button>
+              </div>
+            `).join('')
+          }
+        `;
+      }
+    }
+
+    function deferTaskToTodo(taskId) {
+      changeTaskStatus(taskId, 'todo');
+      renderWeeklyReviewStep();
+    }
+
+    function deleteTaskInReview(taskId) {
+      deleteTask(taskId);
+      renderWeeklyReviewStep();
+    }
+
+    function promoteTaskToThisWeek(taskId) {
+      changeTaskStatus(taskId, 'this_week');
+      renderWeeklyReviewStep();
+      showToast('已加入下週核心目標', 'success');
+    }
+
+    // -------------------- JSON 備份與還原 --------------------
+    function openBackupModal() {
+      openModal('modal-backup');
+    }
+
+    function exportDataJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AtelierFlow_備份_${formatDate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 備份檔已下載！', 'success');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.projects && imported.tasks) {
+            appState = imported;
+            saveState();
+            closeModal('modal-backup');
+            renderAll();
+            showToast('資料已成功從備份檔還原！', 'success');
+          } else {
+            showToast('無效的備份檔案格式', 'warning');
+          }
+        } catch (err) {
+          showToast('讀取 JSON 檔案失敗', 'warning');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // -------------------- 啟動初始化 --------------------
+    window.onload = function () {
+      loadState();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
